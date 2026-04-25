@@ -1,0 +1,71 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper Functions
+    function isSignedIn() { return request.auth != null; }
+    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+    
+    // UserProfile Validation
+    function isValidUserProfile(data) {
+      return data.displayName is string && data.displayName.size() <= 100 &&
+             data.email is string && data.email.size() <= 100 &&
+             (!('kidsAges' in data) || (data.kidsAges is string && data.kidsAges.size() <= 200)) &&
+             (!('quietHours' in data) || (data.quietHours is string && data.quietHours.size() <= 50)) &&
+             (!('budget' in data) || (data.budget is string && data.budget.size() <= 50)) &&
+             (!('passions' in data) || (data.passions is string && data.passions.size() <= 500));
+    }
+
+    // BusinessIdea Validation
+    function isValidBusinessIdea(data) {
+      return data.userId == request.auth.uid &&
+             data.title is string && data.title.size() <= 100 &&
+             data.niche is string && data.niche.size() <= 100 &&
+             data.timeCommitment is string && data.timeCommitment.size() <= 100 &&
+             data.potentialROI is string && data.potentialROI.size() <= 100 &&
+             data.description is string && data.description.size() <= 1000;
+    }
+
+    // PlannerTask Validation
+    function isValidPlannerTask(data) {
+      return data.userId == request.auth.uid &&
+             data.title is string && data.title.size() <= 200 &&
+             data.category in ['prep', 'launch', 'growth'] &&
+             data.completed is bool;
+    }
+
+    // Collections
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUserProfile(incoming()) && incoming().createdAt == request.time;
+      allow update: if isOwner(userId) && isValidUserProfile(incoming()) && 
+                    incoming().email == existing().email &&
+                    incoming().updatedAt == request.time &&
+                    incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'kidsAges', 'quietHours', 'budget', 'passions', 'updatedAt']);
+    }
+
+    match /ideas/{ideaId} {
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow get: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidBusinessIdea(incoming()) && incoming().createdAt == request.time;
+      allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    match /tasks/{taskId} {
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow get: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidPlannerTask(incoming()) && incoming().createdAt == request.time;
+      allow update: if isSignedIn() && resource.data.userId == request.auth.uid && isValidPlannerTask(incoming()) &&
+                    incoming().userId == existing().userId &&
+                    incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'completed', 'order']);
+      allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+    }
+  }
+}
