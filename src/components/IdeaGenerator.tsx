@@ -1,17 +1,13 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { motion } from 'motion/react';
-import { Loader2, Sparkles, ChevronRight, ChevronLeft, Bookmark, Check } from 'lucide-react';
+import { Loader2, Sparkles, ChevronRight, ChevronLeft } from 'lucide-react';
 import { BusinessIdea } from '../types';
 import { cn } from '../lib/utils';
 import { generateBusinessIdeas } from '../services/geminiService';
-import { db, auth, handleFirestoreError, OperationType } from '../lib/firebase';
-import { doc, getDoc, collection, addDoc, serverTimestamp } from 'firebase/firestore';
 
 export default function IdeaGenerator() {
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
-  const [savingId, setSavingId] = useState<number | null>(null);
-  const [savedIndices, setSavedIndices] = useState<Set<number>>(new Set());
   const [ideas, setIdeas] = useState<BusinessIdea[]>([]);
   const [formData, setFormData] = useState({
     kidsAges: '',
@@ -19,46 +15,6 @@ export default function IdeaGenerator() {
     budget: '$500',
     passions: ''
   });
-
-  useEffect(() => {
-    async function loadProfile() {
-      if (!auth.currentUser) return;
-      try {
-        const profileDoc = await getDoc(doc(db, 'users', auth.currentUser.uid));
-        if (profileDoc.exists()) {
-          const data = profileDoc.data();
-          setFormData(prev => ({
-            ...prev,
-            kidsAges: data.kidsAges || '',
-            quietHours: data.quietHours || '2-3 hrs',
-            budget: data.budget || '$500',
-            passions: data.passions || ''
-          }));
-        }
-      } catch (err) {
-        handleFirestoreError(err, OperationType.GET, `users/${auth.currentUser?.uid}`);
-      }
-    }
-    loadProfile();
-  }, []);
-
-  const handleSaveIdea = async (idea: BusinessIdea, index: number) => {
-    if (!auth.currentUser) return;
-    setSavingId(index);
-    try {
-      const path = 'ideas';
-      await addDoc(collection(db, path), {
-        ...idea,
-        userId: auth.currentUser.uid,
-        createdAt: serverTimestamp()
-      });
-      setSavedIndices(prev => new Set(prev).add(index));
-    } catch (err) {
-      handleFirestoreError(err, OperationType.CREATE, 'ideas');
-    } finally {
-      setSavingId(null);
-    }
-  };
 
   const handleSubmit = async () => {
     setLoading(true);
@@ -190,24 +146,6 @@ export default function IdeaGenerator() {
                       <h4 className="font-semibold text-lg text-slate-900">{idea.title}</h4>
                       <p className="text-terracotta-600 font-medium text-sm">{idea.niche}</p>
                     </div>
-                    <button 
-                      onClick={() => handleSaveIdea(idea, index)}
-                      disabled={savingId === index || savedIndices.has(index)}
-                      className={cn(
-                        "p-2 rounded-xl transition-all",
-                        savedIndices.has(index) 
-                          ? "bg-sage-100 text-sage-600" 
-                          : "hover:bg-terracotta-50 text-slate-400 hover:text-terracotta-600"
-                      )}
-                    >
-                      {savingId === index ? (
-                        <Loader2 size={20} className="animate-spin" />
-                      ) : savedIndices.has(index) ? (
-                        <Check size={20} />
-                      ) : (
-                        <Bookmark size={20} />
-                      )}
-                    </button>
                   </div>
                   <p className="text-slate-600 text-sm leading-relaxed">{idea.description}</p>
                   <div className="flex gap-4 pt-2">

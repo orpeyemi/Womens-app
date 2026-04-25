@@ -11,38 +11,10 @@ import ContentSuite from './components/ContentSuite';
 import GrowthStrategy from './components/GrowthStrategy';
 import PromptVault from './components/PromptVault';
 import ResourceHub from './components/ResourceHub';
-import SignIn from './components/SignIn';
-import SignUp from './components/SignUp';
-
-import { useAuth } from './context/AuthContext';
-
-import { auth } from './lib/firebase';
-import { signOut } from 'firebase/auth';
 
 export default function App() {
-  const { user, loading: authLoading } = useAuth();
   const [view, setView] = useState<AppView>('dashboard');
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-
-  const handleSignOut = async () => {
-    try {
-      await signOut(auth);
-      setView('signin');
-    } catch (err) {
-      console.error("Sign out failed", err);
-    }
-  };
-
-  if (authLoading) {
-    return (
-      <div className="min-h-screen bg-cream-100 flex items-center justify-center">
-        <div className="flex flex-col items-center space-y-4">
-          <div className="w-12 h-12 border-4 border-terracotta-200 border-t-terracotta-500 rounded-full animate-spin" />
-          <p className="text-slate-500 font-display italic">Preparing your creative space...</p>
-        </div>
-      </div>
-    );
-  }
 
   const navItems = [
     { id: 'dashboard', label: 'Home', icon: Home },
@@ -113,19 +85,8 @@ export default function App() {
               ))}
             </nav>
 
-            <div className="p-4 mt-auto border-t border-sage-100 flex flex-col space-y-4">
-              {user && (
-                <button
-                  onClick={handleSignOut}
-                  className="w-full flex items-center space-x-4 px-4 py-3 rounded-2xl text-slate-400 hover:bg-terracotta-50 hover:text-terracotta-600 transition-all duration-300"
-                >
-                  <X size={20} />
-                  <span className="font-medium">Sign Out</span>
-                </button>
-              )}
-              <div className="italic text-[10px] text-slate-300 px-4">
-                "Building dreams between nap times." — Suite 2026
-              </div>
+            <div className="p-8 mt-auto italic text-xs text-slate-400 border-t border-sage-100">
+              "Building dreams between nap times." — Suite 2026
             </div>
           </motion.aside>
         )}
@@ -143,30 +104,12 @@ export default function App() {
               transition={{ duration: 0.3 }}
               className="w-full"
             >
-              {!user && view !== 'signup' && (
-                <SignIn 
-                  onSuccess={() => setView('dashboard')} 
-                  onSignUpClick={() => setView('signup')}
-                />
-              )}
-              {!user && view === 'signup' && (
-                <SignUp 
-                  onSuccess={() => setView('dashboard')} 
-                  onSignInClick={() => setView('signin')}
-                />
-              )}
-              {user && (
-                <>
-                  {view === 'dashboard' && <Dashboard setView={setView} />}
-                  {view === 'ideas' && <IdeaGenerator />}
-                  {view === 'content' && <ContentSuite />}
-                  {view === 'planner' && <GrowthStrategy />}
-                  {view === 'vault' && <PromptVault />}
-                  {view === 'hub' && <ResourceHub />}
-                  {/* Fallback to dashboard if somehow on signin/signup while logged in */}
-                  {(view === 'signin' || view === 'signup') && <Dashboard setView={setView} />}
-                </>
-              )}
+              {view === 'dashboard' && <Dashboard setView={setView} />}
+              {view === 'ideas' && <IdeaGenerator />}
+              {view === 'content' && <ContentSuite />}
+              {view === 'planner' && <GrowthStrategy />}
+              {view === 'vault' && <PromptVault />}
+              {view === 'hub' && <ResourceHub />}
             </motion.div>
           </AnimatePresence>
         </div>

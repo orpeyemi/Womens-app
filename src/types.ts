@@ -30,4 +30,4 @@ export interface PromptItem {
   category: string;
 }
 
-export type AppView = 'dashboard' | 'ideas' | 'content' | 'planner' | 'vault' | 'hub' | 'signin' | 'signup';
+export type AppView = 'dashboard' | 'ideas' | 'content' | 'planner' | 'vault' | 'hub';

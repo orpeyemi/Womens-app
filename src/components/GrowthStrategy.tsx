@@ -1,9 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { motion } from 'motion/react';
-import { CheckCircle2, Circle, Flag, Rocket, ShieldCheck, Gift, Loader2, Plus, X } from 'lucide-react';
+import { CheckCircle2, Circle, Flag, Rocket, ShieldCheck, Gift } from 'lucide-react';
 import { cn } from '../lib/utils';
-import { db, auth, handleFirestoreError, OperationType } from '../lib/firebase';
-import { collection, query, where, onSnapshot, addDoc, updateDoc, doc, serverTimestamp, orderBy } from 'firebase/firestore';
 
 interface Task {
   id: string;
@@ -13,105 +11,24 @@ interface Task {
 }
 
 export default function GrowthStrategy() {
-  const [tasks, setTasks] = useState<Task[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [addingTo, setAddingTo] = useState<string | null>(null);
-  const [newTaskTitle, setNewTaskTitle] = useState('');
+  const [tasks, setTasks] = useState<Task[]>([
+    { id: '1', title: 'Define your "Why" & Ethical Values', category: 'prep', completed: true },
+    { id: '2', title: 'Set up your Creator Email', category: 'prep', completed: false },
+    { id: '3', title: 'Design Lead Magnet (Printable)', category: 'prep', completed: false },
+    { id: '4', title: 'Announce your journey publicly', category: 'launch', completed: false },
+    { id: '5', title: 'First 5 High-Value Posts', category: 'launch', completed: false },
+    { id: '6', title: 'Collaborate with 2 other mamas', category: 'growth', completed: false },
+  ]);
 
-  useEffect(() => {
-    if (!auth.currentUser) return;
-
-    const q = query(
-      collection(db, 'tasks'),
-      where('userId', '==', auth.currentUser.uid),
-      orderBy('createdAt', 'asc')
-    );
-
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const taskList = snapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data()
-      })) as Task[];
-      
-      // If no tasks, add default ones
-      if (taskList.length === 0) {
-        seedDefaultTasks();
-      } else {
-        setTasks(taskList);
-        setLoading(false);
-      }
-    }, (err) => {
-      handleFirestoreError(err, OperationType.LIST, 'tasks');
-    });
-
-    return unsubscribe;
-  }, []);
-
-  const seedDefaultTasks = async () => {
-    if (!auth.currentUser) return;
-    const defaults: Omit<Task, 'id'>[] = [
-      { title: 'Define your "Why" & Ethical Values', category: 'prep', completed: true },
-      { title: 'Set up your Creator Email', category: 'prep', completed: false },
-      { title: 'Design Lead Magnet (Printable)', category: 'prep', completed: false },
-      { title: 'Announce your journey publicly', category: 'launch', completed: false },
-      { title: 'First 5 High-Value Posts', category: 'launch', completed: false },
-      { title: 'Collaborate with 2 other mamas', category: 'growth', completed: false },
-    ];
-
-    try {
-      for (const t of defaults) {
-        await addDoc(collection(db, 'tasks'), {
-          ...t,
-          userId: auth.currentUser.uid,
-          createdAt: serverTimestamp()
-        });
-      }
-    } catch (err) {
-      handleFirestoreError(err, OperationType.CREATE, 'tasks');
-    }
-  };
-
-  const toggleTask = async (task: Task) => {
-    try {
-      await updateDoc(doc(db, 'tasks', task.id), {
-        completed: !task.completed
-      });
-    } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, `tasks/${task.id}`);
-    }
-  };
-
-  const addTask = async (category: string) => {
-    if (!newTaskTitle.trim() || !auth.currentUser) return;
-    try {
-      await addDoc(collection(db, 'tasks'), {
-        title: newTaskTitle,
-        category,
-        completed: false,
-        userId: auth.currentUser.uid,
-        createdAt: serverTimestamp()
-      });
-      setNewTaskTitle('');
-      setAddingTo(null);
-    } catch (err) {
-      handleFirestoreError(err, OperationType.CREATE, 'tasks');
-    }
+  const toggleTask = (id: string) => {
+    setTasks(tasks.map(t => t.id === id ? { ...t, completed: !t.completed } : t));
   };
 
   const columns = [
     { title: 'The Root', sub: 'Pre-Launch / Foundation', icon: ShieldCheck, color: 'bg-cream-200', id: 'prep' },
     { title: 'The Bloom', sub: 'Active Launch Phase', icon: Rocket, color: 'bg-terracotta-50', id: 'launch' },
-    { title: 'The Legacy', sub: 'Scaling & Collaboration', icon: Flag, color: 'bg-sage-50', id: 'growth' },
+    { title: 'The legacy', sub: 'Scaling & Collaboration', icon: Flag, color: 'bg-sage-50', id: 'growth' },
   ];
-
-  if (loading) {
-    return (
-      <div className="flex flex-col items-center justify-center py-20">
-        <Loader2 className="animate-spin text-terracotta-500 mb-4" size={32} />
-        <p className="text-slate-500 italic">Unrolling your custom growth roadmap...</p>
-      </div>
-    );
-  }
 
   return (
     <div className="space-y-8">
@@ -135,7 +52,7 @@ export default function GrowthStrategy() {
               {tasks.filter(t => t.category === col.id).map((task) => (
                 <button
                   key={task.id}
-                  onClick={() => toggleTask(task)}
+                  onClick={() => toggleTask(task.id)}
                   className={cn(
                     "w-full p-5 rounded-2xl border text-left flex items-start space-x-3 transition-all",
                     task.completed 
@@ -150,40 +67,9 @@ export default function GrowthStrategy() {
                 </button>
               ))}
               
-              {addingTo === col.id ? (
-                <div className="p-4 bg-white rounded-2xl border border-terracotta-200 shadow-sm space-y-3">
-                  <input
-                    autoFocus
-                    type="text"
-                    className="w-full bg-cream-50 border border-sage-100 rounded-xl px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-terracotta-300"
-                    placeholder="Describe milestone..."
-                    value={newTaskTitle}
-                    onChange={(e) => setNewTaskTitle(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && addTask(col.id)}
-                  />
-                  <div className="flex gap-2">
-                    <button 
-                      onClick={() => addTask(col.id)}
-                      className="flex-1 bg-terracotta-500 text-white text-[10px] font-bold uppercase tracking-wider py-2 rounded-lg"
-                    >
-                      Save
-                    </button>
-                    <button 
-                      onClick={() => setAddingTo(null)}
-                      className="p-2 text-slate-400 hover:text-slate-600"
-                    >
-                      <X size={16} />
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <button 
-                  onClick={() => setAddingTo(col.id)}
-                  className="w-full p-4 rounded-2xl border border-dashed border-sage-200 text-slate-400 text-xs font-semibold hover:bg-cream-50 transition-colors flex items-center justify-center gap-2"
-                >
-                  <Plus size={14} /> Add Custom Milestone
-                </button>
-              )}
+              <button className="w-full p-4 rounded-2xl border border-dashed border-sage-200 text-slate-400 text-xs font-semibold hover:bg-cream-50 transition-colors">
+                + Add Custom Milestone
+              </button>
             </div>
           </div>
         ))}
